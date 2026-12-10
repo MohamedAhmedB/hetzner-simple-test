@@ -37,22 +37,27 @@ jobs:
       - name: 5. Create Hetzner Server & Start Container
         env:
           HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          IMAGE_URL: ${{ steps.lower.outputs.image }}
         run: |
-          cat << 'EOF' > startup.sh
-          #!/bin/bash
-          apt-get update && apt-get install -y docker.io
-          systemctl enable --now docker
-          docker run -d --restart always -p 8080:8080 ${{ steps.lower.outputs.image }}
+          cat <<EOF > startup.yaml
+          #cloud-config
+          package_update: true
+          packages:
+            - docker.io
+          runcmd:
+            - systemctl enable --now docker
+            - docker run -d --restart always -p 8080:8080 $IMAGE_URL
           EOF
 
           hcloud server create \
             --name test-server-${{ github.run_number }} \
             --type cx23 \
             --image ubuntu-24.04 \
-            --user-data-from-file startup.sh
+            --user-data-from-file startup.yaml
 
           SERVER_IP=$(hcloud server ip test-server-${{ github.run_number }})
           echo "=========================================="
-          echo "YOUR APP WILL BE LIVE IN ~45 SECONDS AT:"
+          echo "YOUR APP WILL BE LIVE IN ~60 SECONDS AT:"
           echo "http://$SERVER_IP:8080"
           echo "=========================================="
+
