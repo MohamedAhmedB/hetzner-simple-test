@@ -1,7 +1,7 @@
 name: Simple Build & Deploy to Hetzner
 
 on:
-  workflow_dispatch: # Gives you a manual "Run workflow" button
+  workflow_dispatch:
 
 jobs:
   build-and-deploy:
@@ -21,11 +21,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Convert image name to lowercase
+        id: lower
+        run: echo "image=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]'):latest" >> $GITHUB_OUTPUT
+
       - name: 3. Build & Push Docker Image
         uses: docker/build-push-action@v6
         with:
           push: true
-          tags: ghcr.io/${{ github.repository }}:latest
+          tags: ${{ steps.lower.outputs.image }}
 
       - name: 4. Install Hetzner CLI
         uses: hetznercloud/setup-hcloud@v1
@@ -34,22 +38,19 @@ jobs:
         env:
           HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
         run: |
-          # Create a tiny startup script that installs Docker and runs your image
           cat << 'EOF' > startup.sh
           #!/bin/bash
           apt-get update && apt-get install -y docker.io
           systemctl enable --now docker
-          docker run -d --restart always -p 8080:8080 ghcr.io/${{ github.repository }}:latest
+          docker run -d --restart always -p 8080:8080 ${{ steps.lower.outputs.image }}
           EOF
 
-          # Spin up a cheap Hetzner server (CX22) using that startup script
           hcloud server create \
             --name test-server-${{ github.run_number }} \
             --type cx22 \
             --image ubuntu-24.04 \
             --user-data-from-file startup.sh
 
-          # Print the server's public IP address
           SERVER_IP=$(hcloud server ip test-server-${{ github.run_number }})
           echo "=========================================="
           echo "YOUR APP WILL BE LIVE IN ~45 SECONDS AT:"
