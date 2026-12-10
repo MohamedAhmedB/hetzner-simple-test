@@ -47,7 +47,7 @@ jobs:
 
           hcloud server create \
             --name test-server-${{ github.run_number }} \
-            --type cx22 \
+            --type cx23 \
             --image ubuntu-24.04 \
             --user-data-from-file startup.sh
 
